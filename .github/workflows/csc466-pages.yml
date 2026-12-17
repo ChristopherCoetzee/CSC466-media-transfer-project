@@ -1,0 +1,43 @@
+name: Publish CSC 466 project site
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'proposal.html'
+      - 'logbook.html'
+      - 'project.css'
+      - 'materials/**'
+      - '.github/workflows/csc466-pages.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Prepare website and restore original presentation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p _site/materials
+          cp index.html proposal.html logbook.html project.css _site/
+          cp materials/final-report.pdf materials/project-update.pdf _site/materials/
+          gh release download csc466-presentation --pattern CSC_466_FINAL_PRESENTATION.mp4 --dir _site/materials --repo "$GITHUB_REPOSITORY"
+          echo '1d1d7f81f0f7b3e2e281041cf1e23a14fe93f038ce713c74bb9a061f38d0dcc9  _site/materials/CSC_466_FINAL_PRESENTATION.mp4' | sha256sum -c -
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
